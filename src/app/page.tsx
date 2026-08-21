@@ -1,67 +1,115 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+
+type ApiResult = {
+  label: string;
+  data: unknown;
+};
+
+const ENDPOINTS = [
+  {
+    key: "post",
+    label: "Fetch a Post",
+    description: "GET a random blog post",
+    url: () =>
+      `https://jsonplaceholder.typicode.com/posts/${randomId(100)}`,
+  },
+  {
+    key: "user",
+    label: "Fetch a User",
+    description: "GET a random user profile",
+    url: () =>
+      `https://jsonplaceholder.typicode.com/users/${randomId(10)}`,
+  },
+  {
+    key: "todo",
+    label: "Fetch a Todo",
+    description: "GET a random todo item",
+    url: () =>
+      `https://jsonplaceholder.typicode.com/todos/${randomId(200)}`,
+  },
+] as const;
+
+function randomId(max: number) {
+  return Math.floor(Math.random() * max) + 1;
+}
 
 export default function Home() {
+  const [loadingKey, setLoadingKey] = useState<string | null>(null);
+  const [result, setResult] = useState<ApiResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const callApi = async (endpoint: (typeof ENDPOINTS)[number]) => {
+    setLoadingKey(endpoint.key);
+    setError(null);
+    try {
+      const res = await fetch(endpoint.url());
+      if (!res.ok) {
+        throw new Error(`Request failed with status ${res.status}`);
+      }
+      const data = await res.json();
+      setResult({ label: endpoint.label, data });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setResult(null);
+    } finally {
+      setLoadingKey(null);
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white sm:items-start">
-        <Image
-          className="h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-16 font-sans">
+      <main className="flex w-full max-w-2xl flex-col gap-8">
+        <div className="flex flex-col gap-3 text-center">
+          <h1 className="text-4xl font-semibold tracking-tight text-zinc-900">
+            Welcome 👋
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-lg text-zinc-600">
+            Click a button to call a mock API and see the response below.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {ENDPOINTS.map((endpoint) => (
+            <button
+              key={endpoint.key}
+              type="button"
+              onClick={() => callApi(endpoint)}
+              disabled={loadingKey !== null}
+              className="flex flex-col items-center gap-1 rounded-xl border border-zinc-200 bg-white px-5 py-4 text-center shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <span className="font-medium text-zinc-900">
+                {loadingKey === endpoint.key ? "Loading…" : endpoint.label}
+              </span>
+              <span className="text-sm text-zinc-500">
+                {endpoint.description}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="min-h-[10rem] rounded-xl border border-zinc-200 bg-white p-5">
+          {error && (
+            <p className="text-sm font-medium text-red-600">Error: {error}</p>
+          )}
+
+          {!error && !result && (
+            <p className="text-sm text-zinc-400">
+              The API response will appear here.
+            </p>
+          )}
+
+          {!error && result && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium text-zinc-500">
+                Response · {result.label}
+              </p>
+              <pre className="overflow-x-auto rounded-lg bg-zinc-950 p-4 text-sm text-zinc-100">
+                {JSON.stringify(result.data, null, 2)}
+              </pre>
+            </div>
+          )}
         </div>
       </main>
     </div>
